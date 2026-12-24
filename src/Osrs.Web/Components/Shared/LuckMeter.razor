@@ -1,0 +1,14 @@
+@* Position on a 0-100% track: how many players you are luckier than. The middle tick is typical luck. *@
+<div class="meter" role="img" aria-label="@LuckText.LuckierThan(Percentile)" title="@LuckText.LuckierThan(Percentile)">
+    <div class="meter-middle"></div>
+    <div class="meter-dot" style="left: @((Math.Clamp(Percentile, 0, 1) * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+</div>
+@if (ShowScale)
+{
+    <div class="meter-scale"><span>Unluckiest</span><span>Typical</span><span>Luckiest</span></div>
+}
+
+@code {
+    [Parameter, EditorRequired] public double Percentile { get; set; }
+    [Parameter] public bool ShowScale { get; set; }
+}

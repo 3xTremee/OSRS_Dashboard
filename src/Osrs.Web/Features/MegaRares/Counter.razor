@@ -1,0 +1,31 @@
+<div class="counter">
+    <div class="tile-label">@Label</div>
+    <div class="counter-row">
+        <button class="button small" disabled="@(_busy || Value == 0)" @onclick="() => ChangeAsync(-1)" aria-label="@($"One less {Item} {Label.ToLowerInvariant()}")">−</button>
+        <div class="tile-value">@Value.ToString("N0")</div>
+        <button class="button small" disabled="@_busy" @onclick="() => ChangeAsync(1)" aria-label="@($"One more {Item} {Label.ToLowerInvariant()}")">+</button>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public string Item { get; set; } = "";
+    [Parameter] public int Value { get; set; }
+    [Parameter, EditorRequired] public Func<int, Task<bool>> OnChange { get; set; } = null!;
+    private bool _busy;
+
+    private async Task ChangeAsync(int change)
+    {
+        if (_busy)
+            return;
+        _busy = true;
+        try
+        {
+            await OnChange(change);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

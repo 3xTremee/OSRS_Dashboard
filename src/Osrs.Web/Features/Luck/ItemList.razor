@@ -1,0 +1,24 @@
+<section class="card">
+    <h2>@Title</h2>
+    @if (Items.Count == 0)
+    {
+        <p class="muted">@Empty</p>
+    }
+    <ul class="items">
+        @foreach (var item in Items)
+        {
+            <li>
+                <div><strong>@item.Name</strong> <a class="muted" href="@ContentCard.Href(item.Content)">@item.Content.Name</a></div>
+                <div class="muted">@item.Text</div>
+            </li>
+        }
+    </ul>
+</section>
+
+@code {
+    public sealed record Row(string Name, Content Content, string Text);
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<Row> Items { get; set; } = [];
+    [Parameter] public string Empty { get; set; } = "";
+}

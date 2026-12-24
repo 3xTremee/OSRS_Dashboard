@@ -1,0 +1,70 @@
+<section class="card">
+    <h2>Log a purple</h2>
+    <form class="form" @onsubmit="SaveAsync">
+        <ChoiceGroup T="Whose" Label="Whose?" Class="full" Options="WhoseOptions" @bind-Value="_whose" @bind-Value:after="ForgetPet" />
+        <ChoiceGroup T="string" Label="@(IsMine ? "What did you get?" : "What did they get?")" Class="full" Options="Items" @bind-Value="_item" />
+        <ChoiceGroup T="int" Label="Team size" Class="full" Options="Sizes" @bind-Value="_size" />
+        <label>KC <input type="number" min="1" @bind="_kc" placeholder="Unknown" /></label>
+        <label>Date <input type="date" @bind="_date" /></label>
+        <button class="button primary" disabled="@_busy">Log purple</button>
+    </form>
+    <p class="hint">
+        @if (View.HiscoreKc > 0)
+        {
+            <text>Your last sync says @View.HiscoreKc.ToString("N0") KC. Log a purple above that and your completions follow. </text>
+        }
+        KC is your own KC, also for a teammate's purple.
+    </p>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ContentView View { get; set; } = null!;
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+    [Parameter, EditorRequired] public Func<NewPurple, Task<bool>> OnSave { get; set; } = null!;
+
+    private enum Whose { Mine, Teammate }
+    private Whose _whose;
+    private static readonly Choice<Whose>[] WhoseOptions = [new(Whose.Mine, "Mine!"), new(Whose.Teammate, "A teammate's")];
+    private static readonly Choice<int>[] Sizes =
+        [.. Enumerable.Range(1, FracturedArchiveRates.MaxTeamSize).Select(size => new Choice<int>(size, size.ToString()))];
+    private bool IsMine => _whose == Whose.Mine;
+    private bool _busy;
+    private string? _item;
+    private int? _kc;
+    private int _size;
+    private DateOnly? _date;
+
+    protected override void OnInitialized() => (_size, _date) = (View.UsualTeamSize ?? 3, Today);
+
+    /// <summary>A pet is always the player's own, and only a teammate's purple can be unknown.</summary>
+    private IReadOnlyList<Choice<string>> Items =>
+    [
+        .. View.Goals.Select(g => new Choice<string>(g.Goal.Key, g.Goal.Name, g.Goal.Key)),
+        .. IsMine
+            ? View.Pets.Select(p => new Choice<string>(p.Goal.Key, p.Goal.Name, p.Goal.Key, "Pet"))
+            : [new Choice<string>("", "Not sure", "unknown")]
+    ];
+
+    /// <summary>A pet can only be the player's own.</summary>
+    private void ForgetPet()
+    {
+        if (IsMine ? _item == "" : _item is null || View.Pets.Any(p => p.Goal.Key == _item))
+            _item = IsMine ? null : "";
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_busy)
+            return;
+        _busy = true;
+        try
+        {
+            if (await OnSave(new NewPurple(IsMine, string.IsNullOrEmpty(_item) ? null : _item, _kc, _size, _date)))
+                (_whose, _item, _kc, _date) = (Whose.Mine, null, null, Today);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

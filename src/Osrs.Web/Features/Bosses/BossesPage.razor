@@ -1,0 +1,14 @@
+@page "/bosses"
+@inherits TrackedPage
+
+<PageTitle>Bosses</PageTitle>
+<h1>Bosses</h1>
+@if (Data is not null)
+{
+    <div class="grid">
+        @foreach (var view in Data.Contents.Where(c => !c.Content.IsRaid))
+        {
+            <ContentCard View="view" />
+        }
+    </div>
+}

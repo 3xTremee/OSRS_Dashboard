@@ -1,0 +1,38 @@
+@* The value of a drop, with a small form to record what it sold for. *@
+@if (_editing)
+{
+    <form class="price-form" @onsubmit="SaveAsync">
+        <input type="text" @bind="_text" placeholder="72m" aria-label="@($"Sale price of {Name}")" />
+        <button class="link">Save</button>
+    </form>
+    @if (_invalid)
+    {
+        <div class="problem cell-note" role="alert">Write it like 72m, 1.2b or 350k.</div>
+    }
+}
+else
+{
+    @(Value is { } value ? Fmt.Gp(value) : "")
+    <button class="link" @onclick="Edit" aria-label="@($"Set the sale price of {Name}")">@(Sold is null ? "Sold?" : "sold")</button>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public long? Value { get; set; }
+    [Parameter] public long? Sold { get; set; }
+    /// <summary>Saves the price, or null to use today's price, and returns whether it was accepted.</summary>
+    [Parameter, EditorRequired] public Func<long?, Task<bool>> OnSave { get; set; } = null!;
+
+    private bool _editing, _invalid;
+    private string? _text;
+
+    private void Edit() => (_editing, _invalid, _text) = (true, false, Sold?.ToString("0"));
+
+    private async Task SaveAsync()
+    {
+        long? price = string.IsNullOrWhiteSpace(_text) ? null : Fmt.ParseGp(_text);
+        _invalid = price is null && !string.IsNullOrWhiteSpace(_text);
+        if (!_invalid && await OnSave(price))
+            _editing = false;
+    }
+}

@@ -1,0 +1,113 @@
+@* Log and list uniques. *@
+<section class="card">
+    <h2>Drops</h2>
+    <form class="form" @onsubmit="AddAsync">
+        <ChoiceGroup T="string" Label="What did you get?" Class="full" Options="Items" @bind-Value="_item" />
+        <label>KC <input type="number" min="0" @bind="_kc" placeholder="Unknown" /></label>
+        <label>How many <input type="number" min="1" max="999" @bind="_quantity" /></label>
+        <label>Date <input type="date" @bind="_date" /></label>
+        <label>Sold for <input type="text" @bind="_sold" placeholder="72m" /></label>
+        <button class="button primary" disabled="@_busy">Log drop</button>
+    </form>
+    <p class="hint">Only the item is required. Leave "Sold for" empty to use today's price.</p>
+    @if (_problem is not null)
+    {
+        <p class="problem" role="alert">@_problem</p>
+    }
+
+    @if (View.Drops.Count == 0)
+    {
+        <p class="muted">Nothing logged yet.</p>
+    }
+    else
+    {
+        <div class="table-scroll">
+            <table>
+                <thead><tr><th>Item</th><th class="num">KC</th><th>Date</th><th class="num">Value</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var drop in View.Drops)
+                    {
+                        <tr @key="drop.Id">
+                            <td>@Name(drop) @(drop.Quantity > 1 ? $"× {drop.Quantity}" : "")</td>
+                            <td class="num">@(drop.Kc?.ToString("N0") ?? "?")</td>
+                            <td>@Fmt.Date(drop.ReceivedOn)</td>
+                            <td class="num">
+                                <SalePrice Name="@Name(drop)" Value="DropValue.Of(drop, View.Content, Prices)" Sold="drop.SalePrice" OnSave="price => OnSetPrice(drop.Id, price)" />
+                            </td>
+                            <td class="num">
+                                <button class="link" @onclick="() => OnDelete.InvokeAsync(drop.Id)" aria-label="@($"Delete {Name(drop)}")">Delete</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ContentView View { get; set; } = null!;
+    [Parameter, EditorRequired] public IReadOnlyDictionary<int, long> Prices { get; set; } = null!;
+    /// <summary>Saves the drop and returns whether it was accepted.</summary>
+    [Parameter, EditorRequired] public Func<NewDrop, Task<bool>> OnAdd { get; set; } = null!;
+    [Parameter, EditorRequired] public Func<int, long?, Task<bool>> OnSetPrice { get; set; } = null!;
+    [Parameter] public EventCallback<int> OnDelete { get; set; }
+
+    private string? _slug, _item, _sold, _problem;
+    private bool _busy;
+    private int? _kc;
+    private int _quantity = 1;
+    private DateOnly? _date;
+
+    private IReadOnlyList<Choice<string>> Items =>
+        [.. View.Content.LogItems.Select(i => new Choice<string>(i.Key, i.Name, i.Key))];
+
+    protected override void OnParametersSet()
+    {
+        if (_slug == View.Content.Slug)
+            return;
+        _slug = View.Content.Slug;
+        Clear();
+    }
+
+    private async Task AddAsync()
+    {
+        if (_busy || !TryReadPrice(_sold, out var sold))
+            return;
+        if (_item is null)
+        {
+            _problem = "Pick which drop you got.";
+            return;
+        }
+        _busy = true;
+        try
+        {
+            if (await OnAdd(new NewDrop(View.Content.Slug, _item, _quantity, _kc, _date, sold)))
+                Clear();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>Reads an optional price. Empty is fine and means today's price.</summary>
+    private bool TryReadPrice(string? text, out long? price)
+    {
+        price = string.IsNullOrWhiteSpace(text) ? null : Fmt.ParseGp(text);
+        _problem = price is null && !string.IsNullOrWhiteSpace(text) ? "Write the price like 72m, 1.2b or 350k." : null;
+        return _problem is null;
+    }
+
+    private void Clear()
+    {
+        _item = null;
+        _kc = null;
+        _quantity = 1;
+        _date = null;
+        _sold = _problem = null;
+    }
+
+    private string Name(Drop drop) =>
+        View.Content.LogItems.FirstOrDefault(i => i.Key == drop.ItemKey)?.Name ?? drop.ItemKey;
+}

@@ -1,0 +1,40 @@
+@inherits TrackedPage
+
+<section class="card">
+    <h2>Your player name</h2>
+    <form class="form" @onsubmit="SaveNameAsync">
+        <label>Name <input type="text" maxlength="12" @bind="_name" autocomplete="off" /></label>
+        <button class="button primary" disabled="@_busy">@(_busy ? "Syncing..." : "Save and sync")</button>
+    </form>
+    @if ((Problem ?? _message) is { } text)
+    {
+        <p class="@(Problem is null ? "muted" : "problem")" role="status">@text</p>
+    }
+</section>
+
+@code {
+    private string? _name, _message;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        _name = Data?.Settings.PlayerName;
+    }
+
+    private async Task SaveNameAsync()
+    {
+        _message = null;
+        if (!await SaveAsync(() => Tracking.SetPlayerAsync(_name ?? "")))
+            return;
+        _busy = true;
+        try
+        {
+            _message = string.Join(" ", (await Sync.SyncAsync(manual: true)).Select(r => r.Message));
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

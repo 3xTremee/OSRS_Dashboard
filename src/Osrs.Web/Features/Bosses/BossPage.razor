@@ -1,0 +1,63 @@
+@page "/bosses/{Slug}"
+@inherits TrackedPage
+
+<PageTitle>@(View?.Content.Name ?? "Boss")</PageTitle>
+@if (Data is not null && View is null)
+{
+    <h1>Unknown boss</h1>
+    <p class="muted"><a href="/bosses">All bosses</a></p>
+}
+else if (Data is not null && View is { } view)
+{
+    <header class="page-head">
+        <div>
+            <a class="crumb" href="/bosses">Bosses</a>
+            <h1>@view.Content.Name</h1>
+        </div>
+        <div class="actions">
+            @if (view.Progress.PendingKc - view.Progress.PendingAwakenedKc is > 0 and var normal)
+            {
+                <button class="button" @onclick="() => SaveAsync(() => Tracking.RemoveKillAsync(Slug))">Undo (@normal)</button>
+            }
+            @if (view.Progress.PendingAwakenedKc > 0)
+            {
+                <button class="button" @onclick="() => SaveAsync(() => Tracking.RemoveKillAsync(Slug, awakened: true))">Undo awakened (@view.Progress.PendingAwakenedKc)</button>
+            }
+            @if (view.Content.HasAwakened)
+            {
+                <button class="button" @onclick="() => SaveAsync(() => Tracking.AddKillAsync(Slug, awakened: true))">+1 awakened</button>
+            }
+            <button class="button primary" @onclick="() => SaveAsync(() => Tracking.AddKillAsync(Slug))">+1 KC</button>
+        </div>
+    </header>
+    @if (Problem is not null)
+    {
+        <p class="problem" role="alert">@Problem</p>
+    }
+    <div class="tiles">
+        <StatTile Label="KC" Value="@view.Kc.ToString("N0")"
+                  Note="@(view.Progress.PendingKc > 0 ? $"{view.Progress.PendingKc} added by hand" : null)" />
+        <StatTile Label="Unique chance" Value="@Fmt.OneIn(view.Luck.CurrentChance)" Note="per kill" />
+        <StatTile Label="Drops worth" Value="@Fmt.Gp(DropValue.Total(view, Data.Prices))" Note="tradeable items only" />
+    </div>
+    <div class="columns">
+        <div>
+            <LuckCard View="view" />
+            <GoalTable View="view" Prices="Data.Prices" />
+        </div>
+        <div>
+            <DropsCard View="view" Prices="Data.Prices"
+                       OnAdd="drop => SaveAsync(() => Tracking.AddDropAsync(drop, view.Kc))"
+                       OnSetPrice="(id, price) => SaveAsync(() => Tracking.SetSalePriceAsync(id, price))"
+                       OnDelete="id => SaveAsync(() => Tracking.DeleteDropAsync(id))" />
+            <HistoryCard View="view"
+                         OnSave="(legacy, awakened, complete) => SaveAsync(() => Tracking.SetHistoryAsync(Slug, legacy, awakened, complete, view.Kc))"
+                         OnSaveNotes="notes => SaveAsync(() => Tracking.SetNotesAsync(Slug, notes))" />
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = "";
+    private ContentView? View => Data?.Contents.FirstOrDefault(c => !c.Content.IsRaid && c.Content.Slug == Slug);
+}

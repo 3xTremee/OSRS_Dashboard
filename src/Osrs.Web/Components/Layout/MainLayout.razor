@@ -1,0 +1,25 @@
+@inherits LayoutComponentBase
+
+<div class="shell">
+    <aside class="sidebar">
+        <a class="brand" href="/">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span>Companion</span>
+        </a>
+        <nav aria-label="Main">
+            <NavLink href="/" Match="NavLinkMatch.All">Home</NavLink>
+            <NavLink href="/fractured-archive">Fractured Archive</NavLink>
+            <NavLink href="/bosses">Bosses</NavLink>
+            <NavLink href="/luck">Luck</NavLink>
+            <NavLink href="/mega-rares">Mega rares</NavLink>
+            <NavLink href="/skills">Skills</NavLink>
+            <NavLink href="/setup">Setup</NavLink>
+        </nav>
+        <SyncPanel />
+    </aside>
+    <main>@Body</main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    Something went wrong. <a href="." class="reload">Reload the page</a>
+</div>

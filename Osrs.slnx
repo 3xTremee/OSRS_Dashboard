@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Osrs.Core/Osrs.Core.csproj" />
+    <Project Path="src/Osrs.Web/Osrs.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Osrs.Tests/Osrs.Tests.csproj" />
+  </Folder>
+</Solution>

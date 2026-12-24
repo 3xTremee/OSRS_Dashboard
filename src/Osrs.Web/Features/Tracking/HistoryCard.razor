@@ -1,0 +1,61 @@
+@* What the hiscores can't tell: older kills, awakened kills and whether every past drop is logged. *@
+<section class="card">
+    <h2>History</h2>
+    <form class="form" @onsubmit="SaveAsync">
+        @if (View.Content.RateChangedOn is { } changed)
+        {
+            <label>KC before @Fmt.Date(changed) <input type="number" min="0" @bind="_legacy" /></label>
+        }
+        @if (View.Content.HasAwakened)
+        {
+            <label>Awakened KC <input type="number" min="0" @bind="_awakened" /></label>
+        }
+        <label class="check"><input type="checkbox" @bind="_complete" /> I've logged all my past uniques</label>
+        <button class="button">Save history</button>
+        @if (_saved)
+        {
+            <span class="muted" role="status">Saved</span>
+        }
+    </form>
+    <p class="hint">
+        @if (View.Content.RateChangedOn is not null)
+        {
+            <text>Drop rates were lower before that date, so older kills count for less. </text>
+        }
+        No past uniques? Tick the box as it is.
+    </p>
+    <label class="block">Notes and gear
+        <textarea rows="4" @bind="_notes" maxlength="4000" placeholder="Setup, inventory, reminders..."></textarea>
+    </label>
+    <button class="button small" @onclick="SaveNotesAsync">Save notes</button>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ContentView View { get; set; } = null!;
+    [Parameter, EditorRequired] public Func<int, int, bool, Task<bool>> OnSave { get; set; } = null!;
+    [Parameter, EditorRequired] public Func<string?, Task<bool>> OnSaveNotes { get; set; } = null!;
+
+    private string? _slug, _notes;
+    private int _legacy, _awakened;
+    private (int, int, bool)? _shown;
+    private bool _complete, _saved;
+
+    protected override void OnParametersSet()
+    {
+        if (_slug != View.Content.Slug)
+        {
+            (_slug, _notes, _shown) = (View.Content.Slug, View.Progress.Notes, null);
+            _saved = false;
+        }
+
+        // Refill only when the saved values changed (such as +1 awakened), to keep what is being typed.
+        var stored = (View.Progress.LegacyKc, View.Progress.AwakenedKc, View.Progress.HistoryComplete);
+        if (_shown == stored)
+            return;
+        _shown = stored;
+        (_legacy, _awakened, _complete) = stored;
+    }
+
+    private async Task SaveAsync() => _saved = await OnSave(_legacy, _awakened, _complete);
+    private Task SaveNotesAsync() => OnSaveNotes(_notes);
+}
