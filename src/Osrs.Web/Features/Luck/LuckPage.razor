@@ -1,0 +1,88 @@
+@page "/luck"
+@inherits TrackedPage
+
+<PageTitle>Luck</PageTitle>
+<h1>Luck</h1>
+@if (Data is not null)
+{
+    @if (Data.AccountLuck() is { } account)
+    {
+        <section class="card hero">
+            <div class="hero-label">Account luck</div>
+            <div class="hero-value">@LuckText.Verdict(account.Percentile)</div>
+            <p>@LuckText.LuckierThan(account.Percentile): @account.Actual unique @(account.Actual == 1 ? "roll" : "rolls") where @account.Expected.ToString("0.0") is average.</p>
+            <LuckMeter Percentile="account.Percentile" ShowScale />
+            <p class="footnote">A finished vestige or halberd is three rolls. Every roll counts the same, so bosses with common drops weigh more. Pets aren't included.</p>
+        </section>
+
+        <section class="card">
+            <h2>By boss</h2>
+            <div class="table-scroll">
+                <table>
+                    <thead><tr><th>Boss</th><th class="wide">Luck</th><th class="num">Luckier than</th><th class="num">Unique rolls</th><th class="num">Average</th><th class="num">Dry</th></tr></thead>
+                    <tbody>
+                        @foreach (var view in Data.Judged.OrderByDescending(v => v.Luck.Percentile))
+                        {
+                            <tr>
+                                <td><a href="@ContentCard.Href(view.Content)">@view.Content.Name</a></td>
+                                <td class="wide"><LuckMeter Percentile="view.Luck.Percentile" /></td>
+                                <td class="num">@Fmt.Percent(view.Luck.Percentile)</td>
+                                <td class="num">@view.Luck.Actual</td>
+                                <td class="num">@view.Luck.Expected.ToString("0.0")</td>
+                                <td class="num">@(view.Luck.DryStreak?.ToString("N0") ?? "?")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <div class="grid halves">
+            <ItemList Title="Best spoons" Items="Spoons()" Empty="No early drops yet." />
+            <ItemList Title="Most overdue" Items="Overdue()" Empty="Nothing overdue. Enjoy it." />
+            <ItemList Title="Pets" Items="Pets()" />
+        </div>
+    }
+    else
+    {
+        <section class="card">
+            <h2>No verdict yet</h2>
+            <p>Open a boss, log your past uniques and tick "I've logged all my past uniques".</p>
+        </section>
+    }
+
+    @if (Data.Contents.Where(c => c.Kc > 0 && !c.CanJudge).ToList() is { Count: > 0 } waiting)
+    {
+        <section class="card">
+            <h2>Waiting for your history</h2>
+            <p class="links">
+                @foreach (var view in waiting)
+                {
+                    <a href="@ContentCard.Href(view.Content)">@view.Content.Name (@view.Kc.ToString("N0") KC)</a>
+                }
+            </p>
+        </section>
+    }
+}
+
+@code {
+    /// <summary>Items most players would not have by now.</summary>
+    private List<ItemList.Row> Spoons() => [.. Items().Where(x => x.Status.Completed > 0 && x.Status.NoneYetChance > 0.5)
+        .OrderByDescending(x => x.Status.NoneYetChance).Take(5)
+        .Select(x => new ItemList.Row(x.Status.Goal.Name, x.View.Content,
+            $"{Fmt.Percent(x.Status.NoneYetChance)} of players wouldn't have it yet"))];
+
+    /// <summary>Missing items most players would have by now.</summary>
+    private List<ItemList.Row> Overdue() => [.. Items().Where(x => x.Status.Completed == 0 && x.Status.NoneYetChance < 0.5)
+        .OrderBy(x => x.Status.NoneYetChance).Take(5)
+        .Select(x => new ItemList.Row(x.Status.Goal.Name, x.View.Content,
+            $"{Fmt.Percent(1 - x.Status.NoneYetChance)} of players would have it"))];
+
+    private List<ItemList.Row> Pets() => [.. Data!.Judged.SelectMany(v => v.Pets.Select(p => (View: v, Status: p)))
+        .OrderByDescending(x => x.Status.Completed).ThenBy(x => x.Status.NoneYetChance)
+        .Select(x => new ItemList.Row(x.Status.Goal.Name, x.View.Content,
+            (x.Status.Completed > 0 ? "Yours! " : "Missing. ") + $"{Fmt.Percent(1 - x.Status.NoneYetChance)} of players would have it"))];
+
+    private IEnumerable<(ContentView View, GoalStatus Status)> Items() =>
+        Data!.Judged.SelectMany(v => v.Goals.Select(g => (v, g)));
+}

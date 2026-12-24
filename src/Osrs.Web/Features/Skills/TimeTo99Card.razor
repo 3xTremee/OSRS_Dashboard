@@ -1,0 +1,53 @@
+@* Hours of training left to 99 at a rate the player types. Nothing is saved. *@
+@if (_unfinished.Count > 0)
+{
+    <section class="card">
+        <h2>Time to 99</h2>
+        <div class="form">
+            <ChoiceGroup T="string" Label="Skill" Class="full" Options="Options" @bind-Value="_skill" />
+            <label>XP per hour <input type="text" @bind="_rate" @bind:event="oninput" placeholder="60k" autocomplete="off" /></label>
+        </div>
+        <div aria-live="polite">
+            @if (string.IsNullOrWhiteSpace(_rate))
+            {
+                <p class="hint">Type your XP per hour to see how long is left.</p>
+            }
+            else if (Fmt.ParseGp(_rate) is not { } rate || rate <= 0)
+            {
+                <p class="hint">Write the rate like 60k or 60,000.</p>
+            }
+            else
+            {
+                <div class="card-kc">@Time(Experience.HoursToMax(Selected.Xp, rate))</div>
+                <p class="hint">@SkillsPage.Xp(Experience.LeftToMax(Selected.Xp)) XP left at the last sync.</p>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public IEnumerable<SkillEntry> Skills { get; set; } = null!;
+
+    private IReadOnlyList<SkillEntry> _unfinished = [];
+    private string? _skill, _rate;
+
+    private IReadOnlyList<Choice<string>> Options =>
+        [.. _unfinished.Select(s => new Choice<string>(s.Name, s.Name, s.Name, s.Level.ToString()))];
+    private SkillEntry Selected => _unfinished.First(s => s.Name == _skill);
+
+    protected override void OnParametersSet()
+    {
+        _unfinished = [.. SkillOrder.ClosestTo99(Skills).Where(s => Experience.LeftToMax(s.Xp) > 0)];
+        // A sync can finish the chosen skill, which takes it off the list.
+        if (_unfinished.All(s => s.Name != _skill))
+            _skill = _unfinished.FirstOrDefault()?.Name;
+    }
+
+    private static string Time(double hours) => hours switch
+    {
+        < 1 => $"About {Math.Ceiling(hours * 60):0} min",
+        < 1.05 => "About 1 hour",
+        < 10 => $"About {hours:0.#} hours",
+        _ => $"About {hours:N0} hours"
+    };
+}

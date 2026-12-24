@@ -1,0 +1,21 @@
+<a class="card card-link" href="@Href(View.Content)">
+    <h2>@View.Content.Name</h2>
+    <div class="card-kc">@View.Kc.ToString("N0") <span class="muted">KC</span></div>
+    @if (View.CanJudge)
+    {
+        <LuckMeter Percentile="View.Luck.Percentile" />
+        <div class="muted">
+            @LuckText.Verdict(View.Luck.Percentile)@(View.Luck.DryStreak is { } dry ? $", {dry:N0} dry" : "")
+        </div>
+    }
+    else
+    {
+        <div class="muted">@(View.Kc == 0 ? "Not started" : View.Progress.HistoryComplete ? "Add your raids per team size" : "Add your past drops")</div>
+    }
+</a>
+
+@code {
+    [Parameter, EditorRequired] public ContentView View { get; set; } = null!;
+
+    public static string Href(Content content) => content.IsRaid ? "/fractured-archive" : $"/bosses/{content.Slug}";
+}

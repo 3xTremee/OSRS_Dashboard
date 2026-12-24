@@ -1,0 +1,61 @@
+@page "/fractured-archive"
+@inherits TrackedPage
+
+<PageTitle>The Fractured Archive</PageTitle>
+@if (Data is not null && View is { } view)
+{
+    <header class="page-head"><h1>The Fractured Archive</h1></header>
+    @if (Problem is not null)
+    {
+        <p class="problem" role="alert">@Problem</p>
+    }
+    <div class="tiles">
+        <StatTile Label="Completions" Value="@view.Kc.ToString("N0")" Note="@KcNote(view)" />
+        <StatTile Label="Purple in your name" Value="@(view.Luck.CurrentChance > 0 ? Fmt.OneIn(view.Luck.CurrentChance) : "?")"
+                  Note="@(view.UsualTeamSize is { } size ? $"in your usual {SizeName(size)}" : "add your raids per team size")" />
+        <StatTile Label="Average purple" Value="@Fmt.Gp(DropValue.AveragePurple(view, Data.Prices))" Note="@PerRaid(view)" />
+        <StatTile Label="Drops worth" Value="@Fmt.Gp(DropValue.Total(view, Data.Prices))" />
+    </div>
+    <div class="columns">
+        <div>
+            <LogPurpleCard View="view" Today="Tracking.Today" OnSave="purple => SaveAsync(() => Tracking.AddPurpleAsync(purple, view.HiscoreKc))" />
+            <PurplesSeenCard View="view"
+                             OnAdd="() => SaveAsync(() => Tracking.AddPurpleAsync(new NewPurple(false, null, null, null, Tracking.Today), view.HiscoreKc))"
+                             OnDelete="purple => SaveAsync(() => Tracking.DeletePurpleAsync(purple))"
+                             OnSetTotal="total => SaveAsync(() => Tracking.SetPurplesSeenAsync(total, LoggedPurples(view), view.Kc))" />
+            <LuckCard View="view" />
+            <GoalTable View="view" Prices="Data.Prices" />
+        </div>
+        <div>
+            <PurpleListCard View="view" Prices="Data.Prices"
+                            OnSetDetails="(purple, kc, size) => SaveAsync(() => Tracking.SetPurpleDetailsAsync(purple, kc, size, view.HiscoreKc))"
+                            OnSetPrice="(id, price) => SaveAsync(() => Tracking.SetSalePriceAsync(id, price))"
+                            OnDelete="purple => SaveAsync(() => Tracking.DeletePurpleAsync(purple))" />
+            <PastRaidsCard View="view" OnSave="totals => SaveAsync(() => Tracking.SetPastRaidsAsync(totals))" />
+            <HistoryCard View="view"
+                         OnSave="(legacy, awakened, complete) => SaveAsync(() => Tracking.SetHistoryAsync(Slug, legacy, awakened, complete, view.Kc))"
+                         OnSaveNotes="notes => SaveAsync(() => Tracking.SetNotesAsync(Slug, notes))" />
+        </div>
+    </div>
+}
+
+@code {
+    private const string Slug = Catalogue.FracturedArchiveSlug;
+    private ContentView? View => Data?.Find(Slug);
+
+    public static string SizeName(int size) => size switch { 1 => "solo", 2 => "duo", 3 => "trio", _ => $"{size}-man" };
+
+    private static int LoggedPurples(ContentView view) =>
+        view.Purples.Where(p => !p.IsPet).Sum(p => p.Drop?.Quantity ?? 1);
+
+    private static string KcNote(ContentView view)
+    {
+        if (view.HiscoreKc > 0 && view.Kc > view.HiscoreKc)
+            return $"{view.HiscoreKc:N0} at the last sync";
+        var next = view.Content.KcMilestones!.FirstOrDefault(m => m > view.Kc);
+        return next == 0 ? "all capes unlocked" : $"{next - view.Kc:N0} to the {next:N0} KC cape";
+    }
+
+    private string? PerRaid(ContentView view) => view.Luck.CurrentChance > 0
+        ? $"about {Fmt.Gp(DropValue.PerRaid(view, Data!.Prices))} per raid for you" : null;
+}

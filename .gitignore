@@ -481,3 +481,9 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 .DS_Store
+
+# Local settings with the database password
+appsettings.Local.json
+
+# Database backups
+*.dump

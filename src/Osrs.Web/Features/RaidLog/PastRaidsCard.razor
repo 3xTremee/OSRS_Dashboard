@@ -1,0 +1,70 @@
+<section class="card">
+    <h2>Raids per team size</h2>
+    <p>
+        @if (View.UnsortedRaids > 0)
+        {
+            <text><strong>@View.UnsortedRaids.ToString("N0")</strong> of your @View.Kc.ToString("N0") completions have no team size@(View.UsualTeamSize is { } size ? $" and count as {RaidPage.SizeName(size)}s" : ""). A rough split is fine.</text>
+        }
+        else if (View.ExcessRaids > 0)
+        {
+            <text>That's <strong>@View.ExcessRaids.ToString("N0")</strong> more than the @View.HiscoreKc.ToString("N0") completions on the hiscores. Sync, or lower a number.</text>
+        }
+        else if (View.HiscoreKc > 0)
+        {
+            <text>All @View.Kc.ToString("N0") completions are accounted for.</text>
+        }
+        else
+        {
+            <text>Your odds depend on the team size.</text>
+        }
+    </p>
+    <form @onsubmit="SaveAsync">
+        <div class="table-scroll">
+            <table class="entry">
+                <thead>
+                    <tr>
+                        <th>Team size</th>
+                        @for (var size = 1; size <= FracturedArchiveRates.MaxTeamSize; size++)
+                        {
+                            <th class="num">@size</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var period in FracturedArchiveRates.Periods.Reverse())
+                    {
+                        <tr>
+                            <td>@period.Label</td>
+                            @for (var size = 1; size <= FracturedArchiveRates.MaxTeamSize; size++)
+                            {
+                                var key = (period.Since, size);
+                                <td><input type="number" min="0" placeholder="0" aria-label="@($"{period.Label}, team of {size}")"
+                                           value="@_counts.GetValueOrDefault(key)" @onchange="e => Set(key, e.Value)" /></td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="form">
+            <button class="button">Save raids</button>
+            <span class="muted">Total @_counts.Values.Sum(c => c ?? 0).ToString("N0")</span>
+        </div>
+    </form>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ContentView View { get; set; } = null!;
+    [Parameter, EditorRequired] public Func<IReadOnlyCollection<PastRaids>, Task<bool>> OnSave { get; set; } = null!;
+
+    private Dictionary<(DateOnly Since, int Size), int?> _counts = [];
+
+    protected override void OnInitialized() =>
+        _counts = View.PastRaids.ToDictionary(p => (p.PeriodStart, p.TeamSize), p => (int?)p.Count);
+
+    private void Set((DateOnly, int) key, object? value) =>
+        _counts[key] = int.TryParse(value?.ToString(), out var count) ? count : null;
+
+    private Task SaveAsync() => OnSave([.. _counts.Select(c =>
+        new PastRaids { PeriodStart = c.Key.Since, TeamSize = c.Key.Size, Count = c.Value ?? 0 })]);
+}

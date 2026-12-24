@@ -1,0 +1,34 @@
+@* Pick one option by tapping it. Used instead of dropdowns. Radio buttons underneath, so arrow keys and screen readers work. *@
+@typeparam T
+<fieldset class="choices @(Options.Any(o => o.Icon is not null) ? "pictures" : "segments") @Class">
+    <legend class="@(HideLabel ? "sr-only" : "")">@Label</legend>
+    <div class="choice-row">
+        @foreach (var option in Options)
+        {
+            <label class="choice" @key="option">
+                <input type="radio" name="@_name" checked="@(EqualityComparer<T>.Default.Equals(option.Value, Value))"
+                       @onchange="() => ValueChanged.InvokeAsync(option.Value)" />
+                @if (option.Icon is not null)
+                {
+                    <Icon Key="@option.Icon" />
+                }
+                <span>@option.Text</span>
+                @if (option.Note is not null)
+                {
+                    <span class="choice-note">@option.Note</span>
+                }
+            </label>
+        }
+    </div>
+</fieldset>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public bool HideLabel { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<Choice<T>> Options { get; set; } = [];
+    [Parameter] public T? Value { get; set; }
+    [Parameter] public EventCallback<T> ValueChanged { get; set; }
+
+    private readonly string _name = $"choice-{Guid.NewGuid():N}";
+}

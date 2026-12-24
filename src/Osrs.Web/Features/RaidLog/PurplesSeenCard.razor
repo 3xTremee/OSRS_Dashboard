@@ -1,0 +1,98 @@
+@* Purples from every raid the player took part in, whoever got them. *@
+<section class="card">
+    <h2>Purples seen</h2>
+    @if (View.Seen is not { } seen)
+    {
+        <p>How many purples have you seen in your raids so far, including your own? A rough number is fine.</p>
+    }
+    else
+    {
+        <div class="hero-row">
+            <div class="card-kc">@(seen.IsEstimate ? "≈" : "")@seen.Total.ToString("N0") <span class="muted">in @View.Kc.ToString("N0") raids</span></div>
+            <div class="actions">
+                <button class="button primary" disabled="@_busy" @onclick="AddAsync">+1 teammate's</button>
+                @if (QuickAdded is { } last)
+                {
+                    <button class="button" disabled="@_busy" @onclick="() => RunAsync(() => OnDelete(last))">Undo</button>
+                }
+            </div>
+        </div>
+        @if (View.UsualTeamSize is null || View.Kc == 0)
+        {
+            <p class="muted">Add your raids per team size to see how lucky that is.</p>
+        }
+        else
+        {
+            <div class="verdict">
+                <strong>@LuckText.Verdict(seen.Percentile)</strong>
+                <span class="muted">@LuckText.LuckierThan(seen.Percentile)</span>
+            </div>
+            <LuckMeter Percentile="seen.Percentile" ShowScale />
+            <p>
+                @seen.Expected.ToString("0.0") is average without deaths.
+                <span class="muted">Deaths lower the real chance by an amount Jagex hasn't published, so a bit below average is normal.@(seen.IsEstimate ? " Estimated, because the purples from before the log are a rough number." : "")</span>
+            </p>
+            @if (seen.Total > 0)
+            {
+                <p>
+                    <strong>@seen.Mine.ToString("N0")</strong> in your name and @((seen.Total - seen.Mine).ToString("N0")) in someone else's.
+                    You got <strong>@Fmt.Percent((double)seen.Mine / seen.Total)</strong> of them, where an equal split gives @Fmt.Percent(seen.FairShare).
+                </p>
+            }
+        }
+    }
+    @if (View.Seen is null || _correcting)
+    {
+        <form class="form" @onsubmit="SetTotalAsync">
+            <label>Purples seen in total <input type="number" min="0" required @bind="_total" /></label>
+            <button class="button" disabled="@_busy">Save</button>
+        </form>
+    }
+    else
+    {
+        <button class="link" @onclick="Correct">Correct the total</button>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ContentView View { get; set; } = null!;
+    [Parameter, EditorRequired] public Func<Task<bool>> OnAdd { get; set; } = null!;
+    [Parameter, EditorRequired] public Func<Purple, Task<bool>> OnDelete { get; set; } = null!;
+    /// <summary>Saves the total and returns whether it was accepted.</summary>
+    [Parameter, EditorRequired] public Func<int, Task<bool>> OnSetTotal { get; set; } = null!;
+
+    private bool _busy, _correcting;
+    private int? _total;
+
+    /// <summary>The latest teammate's purple when it was a +1 without details.</summary>
+    private Purple? QuickAdded => View.Purples.Where(p => !p.IsMine).MaxBy(p => p.Id) is { ItemKey: null, Kc: null, TeamSize: null } last
+        ? last : null;
+
+    private Task AddAsync() => RunAsync(OnAdd);
+    private void Correct() => (_correcting, _total) = (true, View.Seen?.Total);
+
+    private Task SetTotalAsync() => RunAsync(async () =>
+    {
+        if (_total is not { } total)
+            return false;
+        var saved = await OnSetTotal(total);
+        if (saved)
+            _correcting = false;
+        return saved;
+    });
+
+    private async Task RunAsync(Func<Task<bool>> change)
+    {
+        if (_busy)
+            return;
+        _busy = true;
+        try
+        {
+            await change();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

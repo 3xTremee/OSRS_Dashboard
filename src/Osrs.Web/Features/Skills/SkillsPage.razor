@@ -1,0 +1,65 @@
+@page "/skills"
+@inherits TrackedPage
+
+<PageTitle>Skills</PageTitle>
+@if (Data is not null)
+{
+    <header class="page-head">
+        <h1>Skills</h1>
+        @if (Data.Hiscores is not null)
+        {
+            <ChoiceGroup T="Order" Label="Sort by" HideLabel Options="Orders" @bind-Value="_order" />
+        }
+    </header>
+    @if (Data.Hiscores is { } hiscores)
+    {
+        var skills = _order == Order.ClosestTo99 ? SkillOrder.ClosestTo99(hiscores.Skills) : SkillOrder.AsInGame(hiscores.Skills);
+        var total = hiscores.Skills.FirstOrDefault(s => s.Name == SkillOrder.Total);
+        <div class="tiles">
+            <StatTile Label="Total level" Value="@(total?.Level.ToString("N0") ?? "?")" Note="@(total?.Rank is { } rank ? $"rank {rank:N0}" : null)" />
+            <StatTile Label="Total XP" Value="@(total is null ? "?" : Xp(total.Xp))" />
+            <StatTile Label="Skills at 99" Value="@($"{skills.Count(s => s.Level >= Experience.MaxLevel)} of {skills.Count}")" />
+            <StatTile Label="XP to max" Value="@Xp(skills.Sum(s => Experience.LeftToMax(s.Xp)))" />
+        </div>
+        <TimeTo99Card Skills="hiscores.Skills" />
+        <div class="skills">
+            @foreach (var skill in skills)
+            {
+                var done = skill.Level >= Experience.MaxLevel;
+                var progress = Experience.LevelProgress(skill.Xp);
+                <section class="card skill @(done ? "done" : "")" @key="skill.Name">
+                    <div class="skill-head"><Icon Key="@skill.Name" /><h2>@skill.Name</h2><strong>@skill.Level</strong></div>
+                    <div class="progress" role="progressbar" aria-label="@($"{skill.Name}, progress to the next level")" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@((int)(progress * 100))">
+                        <div style="width: @((progress * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+                    </div>
+                    @if (done)
+                    {
+                        <div class="skill-row"><span>@Xp(skill.Xp) XP</span><span>99 done</span></div>
+                    }
+                    else
+                    {
+                        <div class="skill-row"><span>@Xp(Experience.ForLevel(skill.Level + 1) - skill.Xp) to level @(skill.Level + 1)</span><span>@Xp(Experience.LeftToMax(skill.Xp)) to 99</span></div>
+                    }
+                    <div class="cell-note">@(done ? "" : $"{Xp(skill.Xp)} XP, ")@(skill.Rank is { } r ? $"rank {r:N0}" : "unranked")</div>
+                </section>
+            }
+        </div>
+    }
+    else
+    {
+        <p class="muted">Your skills appear after the first hiscores sync. Add your player name under <a href="/setup">Setup</a> if you haven't yet.</p>
+    }
+}
+
+@code {
+    private enum Order { InGame, ClosestTo99 }
+    private static readonly Choice<Order>[] Orders = [new(Order.InGame, "In-game order"), new(Order.ClosestTo99, "Closest to 99")];
+    private Order _order;
+
+    public static string Xp(long xp) => xp switch
+    {
+        >= 1_000_000 => $"{xp / 1e6:0.0}M",
+        >= 10_000 => $"{xp / 1e3:0}K",
+        _ => xp.ToString("N0")
+    };
+}

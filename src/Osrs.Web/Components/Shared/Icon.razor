@@ -1,0 +1,9 @@
+@* One icon from IconArt. Decorative: the name always stands next to it. *@
+<svg class="icon @Class" viewBox="0 0 64 64" aria-hidden="true" style="--tint: @Art.Color">@((MarkupString)Art.Svg)</svg>
+
+@code {
+    [Parameter, EditorRequired] public string? Key { get; set; }
+    [Parameter] public string? Class { get; set; }
+
+    private IconArt Art => IconArt.For(Key);
+}

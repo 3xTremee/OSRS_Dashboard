@@ -1,0 +1,59 @@
+<section class="card">
+    <h2>Uniques</h2>
+    <div class="table-scroll">
+        <table>
+            <thead>
+                <tr>
+                    <th>Item</th><th class="num">Have</th><th class="num">Rate</th>
+                    <th class="num" title="Share of players who would have at least one by your KC">Would have it</th>
+                    <th class="num" title="Kills from now for an even chance of the next one">50% within</th>
+                    <th class="num">Price</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var status in View.Goals.Concat(View.Pets))
+                {
+                    var price = DropValue.Price(status.Goal, Prices);
+                    <tr class="@(status.Completed > 0 ? "owned" : "")">
+                        <td>
+                            @status.Goal.Name
+                            @if (View.Pets.Contains(status))
+                            {
+                                <span class="tag">Pet</span>
+                            }
+                            @if (status.Goal.Steps > 1)
+                            {
+                                <span class="steps" title="@StepText(status)" aria-label="@StepText(status)">
+                                    @for (var i = 0; i < status.Goal.Steps; i++)
+                                    {
+                                        <i class="@(i < status.Progress ? "done" : "")"></i>
+                                    }
+                                </span>
+                            }
+                        </td>
+                        <td class="num">@(status.Completed > 0 ? status.Completed.ToString("N0") : "Missing")</td>
+                        <td class="num">@(status.StepChance > 0 ? Fmt.OneIn(status.StepChance / status.Goal.Steps) : "")</td>
+                        <td class="num">@(View.Kc > 0 && status.Expected > 0 ? Fmt.Percent(1 - status.NoneYetChance) : "")</td>
+                        <td class="num">@status.KillsFor(0.5)?.ToString("N0")</td>
+                        <td class="num">
+                            @(price is { } p ? Fmt.Gp(p) : "")
+                            @if (price is not null && status.Goal.PriceNote is { } note)
+                            {
+                                <div class="cell-note">@note</div>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ContentView View { get; set; } = null!;
+    [Parameter, EditorRequired] public IReadOnlyDictionary<int, long> Prices { get; set; } = null!;
+
+    private static string StepText(GoalStatus s) => s.Goal.Kind == GoalKind.Vestige
+        ? $"{s.Progress} of 3 hidden rolls towards the next vestige"
+        : $"{s.Progress} of 3 pieces towards the next one";
+}

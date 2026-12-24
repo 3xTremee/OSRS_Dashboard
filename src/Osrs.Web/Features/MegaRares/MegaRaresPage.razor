@@ -1,0 +1,83 @@
+@page "/mega-rares"
+@inherits TrackedPage
+
+<PageTitle>Mega rares</PageTitle>
+@if (Data is not null)
+{
+    var owned = Data.MegaRares.Where(m => m.Owned > 0).ToList();
+    var missing = Data.MegaRares.Where(m => m.Owned == 0).ToList();
+    var perRaid = DropValue.PerRaid(Data.Find(Catalogue.FracturedArchiveSlug)!, Data.Prices);
+    <header class="page-head trophy-head">
+        <div>
+            <div class="hero-label">Mega rares</div>
+            <h1 class="hero-value">@owned.Count <span>of @Data.MegaRares.Count on the wall</span></h1>
+            <p class="lead">@Summary(owned, missing, perRaid)</p>
+        </div>
+        <button class="button" @onclick="() => _editing = !_editing">@(_editing ? "Done" : "Edit collection")</button>
+    </header>
+    @if (Problem is not null)
+    {
+        <p class="problem" role="alert">@Problem</p>
+    }
+    <div class="trophies">
+        @foreach (var rare in Data.MegaRares)
+        {
+            <section class="trophy @(rare.Owned > 0 ? "owned" : "missing")" style="--glow: @IconArt.For(rare.Item.Key).Color" @key="rare.Item.Key">
+                <div class="trophy-stage"><Icon Key="@rare.Item.Key" /></div>
+                <h2>@rare.Item.Name</h2>
+                <div class="trophy-state">@State(rare)</div>
+                <div class="muted">@Price(rare, perRaid)</div>
+                <div class="muted">@rare.Kc.ToString("N0") KC in @rare.Item.Raid</div>
+                @if (rare.Received > 0)
+                {
+                    <div class="trophy-badge">@(rare.Received == 1 ? "Your own drop" : $"Your own drop × {rare.Received:N0}")</div>
+                }
+                @if (_editing)
+                {
+                    <div class="counters">
+                        <Counter Label="Owned" Item="@rare.Item.Name" Value="rare.Owned" OnChange="change => SaveAsync(() => Tracking.ChangeMegaRareAsync(rare.Item.Key, owned: change))" />
+                        @if (rare.ReceivedInLog)
+                        {
+                            <div class="cell-note">Drops come from your <a href="/fractured-archive">purple log</a>.</div>
+                        }
+                        else
+                        {
+                            <Counter Label="Received" Item="@rare.Item.Name" Value="rare.Received" OnChange="change => SaveAsync(() => Tracking.ChangeMegaRareAsync(rare.Item.Key, received: change))" />
+                        }
+                    </div>
+                }
+            </section>
+        }
+    </div>
+    <p class="footnote">Raids are Fractured Archive raids at your average purple value. KC includes the harder modes, and prices are for the uncharged item.</p>
+}
+
+@code {
+    private bool _editing;
+
+    private static string State(MegaRareView rare) => rare.Owned switch
+    {
+        0 => rare.Received > 0 ? "Not in your collection now" : "Not yet yours",
+        1 => "Yours",
+        _ => $"Yours × {rare.Owned:N0}"
+    };
+
+    private static string Price(MegaRareView rare, long perRaid) => rare switch
+    {
+        { Price: null } => "Price comes with the next sync",
+        { Owned: 0 } when rare.RaidsFor(perRaid) is { } raids => $"{Fmt.Gp(rare.Price.Value)}, about {raids:N0} raids",
+        _ => Fmt.Gp(rare.Price.Value * Math.Max(rare.Owned, 1))
+    };
+
+    private static string Summary(IReadOnlyList<MegaRareView> owned, IReadOnlyList<MegaRareView> missing, long perRaid)
+    {
+        if (owned.Concat(missing).Any(m => m.Price is null))
+            return "Press Sync now to see what they're worth.";
+        var display = owned.Count > 0 ? $"{Fmt.Gp(owned.Sum(m => m.Owned * m.Price!.Value))} on display. " : "An empty wall, for now. ";
+        if (missing.Count == 0)
+            return display + "The full set. Nothing left to chase.";
+        var cost = missing.Sum(m => m.Price!.Value);
+        var raids = perRaid > 0 ? $", about {Math.Ceiling((double)cost / perRaid):N0} raids" : "";
+        return $"{display}{(owned.Count == 0 ? "All" : missing.Count == 1 ? "The last one" : $"The other {missing.Count}")} would cost {Fmt.Gp(cost)}{raids}.";
+    }
+}

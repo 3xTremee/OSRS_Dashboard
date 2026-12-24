@@ -1,0 +1,85 @@
+<section class="card">
+    <h2>Purple log</h2>
+    @if (View.Purples.Count == 0)
+    {
+        <p class="muted">Purples you log appear here.</p>
+    }
+    else
+    {
+        <div class="table-scroll">
+            <table>
+                <thead><tr><th>Item</th><th>Whose</th><th class="num">KC</th><th class="num">Team</th><th>Date</th><th class="num">Value</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var purple in _all ? View.Purples : View.Purples.Take(Shown))
+                    {
+                        var name = Name(purple);
+                        <tr @key="(purple.IsMine, purple.Id)">
+                            <td>@name @(purple.Drop is { Quantity: > 1 } many ? $"× {many.Quantity}" : "")</td>
+                            <td>@(purple.IsMine ? "Yours" : "Teammate")</td>
+                            @if (_editing == (purple.IsMine, purple.Id))
+                            {
+                                <td class="num"><input class="small" type="number" min="1" @bind="_kc" aria-label="@($"KC of {name}")" /></td>
+                                <td class="num"><input class="small" type="number" min="1" max="@FracturedArchiveRates.MaxTeamSize" @bind="_size" aria-label="@($"Team size of {name}")" /></td>
+                            }
+                            else
+                            {
+                                <td class="num">@(purple.Kc?.ToString("N0") ?? "?")</td>
+                                <td class="num">@(purple.TeamSize?.ToString() ?? "?")</td>
+                            }
+                            <td class="date">@Fmt.Date(purple.Date)</td>
+                            <td class="num">
+                                @if (purple is { Drop: { } drop, IsPet: false })
+                                {
+                                    <SalePrice Name="@name" Value="DropValue.Of(drop, View.Content, Prices)" Sold="drop.SalePrice" OnSave="price => OnSetPrice(drop.Id, price)" />
+                                }
+                            </td>
+                            <td class="num">
+                                @if (_editing == (purple.IsMine, purple.Id))
+                                {
+                                    <button class="link" @onclick="() => SaveAsync(purple)">Save</button>
+                                    <button class="link" @onclick="() => _editing = null">Cancel</button>
+                                }
+                                else
+                                {
+                                    <button class="link" @onclick="() => Edit(purple)" aria-label="@($"Edit KC and team size of {name}")">Edit</button>
+                                    <button class="link" @onclick="() => OnDelete(purple)" aria-label="@($"Delete {name}")">Delete</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (!_all && View.Purples.Count > Shown)
+        {
+            <button class="button small" @onclick="() => _all = true">Show all @View.Purples.Count.ToString("N0")</button>
+        }
+    }
+</section>
+
+@code {
+    private const int Shown = 15;
+    [Parameter, EditorRequired] public ContentView View { get; set; } = null!;
+    [Parameter, EditorRequired] public IReadOnlyDictionary<int, long> Prices { get; set; } = null!;
+    /// <summary>Saves the KC and team size and returns whether they were accepted.</summary>
+    [Parameter, EditorRequired] public Func<Purple, int?, int?, Task<bool>> OnSetDetails { get; set; } = null!;
+    [Parameter, EditorRequired] public Func<int, long?, Task<bool>> OnSetPrice { get; set; } = null!;
+    [Parameter, EditorRequired] public Func<Purple, Task<bool>> OnDelete { get; set; } = null!;
+
+    private bool _all;
+    private (bool IsMine, int Id)? _editing;
+    private int? _kc, _size;
+
+    private void Edit(Purple purple) =>
+        (_editing, _kc, _size) = ((purple.IsMine, purple.Id), purple.Kc, purple.TeamSize);
+
+    private async Task SaveAsync(Purple purple)
+    {
+        if (await OnSetDetails(purple, _kc, _size))
+            _editing = null;
+    }
+
+    private string Name(Purple purple) => purple.ItemKey is null
+        ? "Unknown purple"
+        : View.Content.LogItems.FirstOrDefault(i => i.Key == purple.ItemKey)?.Name ?? purple.ItemKey;
+}

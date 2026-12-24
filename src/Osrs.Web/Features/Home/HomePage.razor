@@ -1,0 +1,92 @@
+@page "/"
+@inherits TrackedPage
+
+<PageTitle>OSRS Companion</PageTitle>
+@if (Data is not null && Data.Settings.PlayerName is null)
+{
+    <h1>Welcome</h1>
+    <p class="lead">Your bosses, your drops and how lucky you really are. Start with your player name.</p>
+    <PlayerForm />
+}
+else if (Data is not null)
+{
+    <h1>@Data.Settings.PlayerName</h1>
+    <ChoiceGroup T="string" Label="Current grind" Class="grinds" Value="@Grind.Content.Slug" Options="Grinds"
+                 ValueChanged="slug => SaveAsync(() => Tracking.SetCurrentGrindAsync(slug))" />
+
+    <section class="card hero">
+        <div class="hero-row">
+            <div>
+                <div class="hero-label">@Grind.Content.Name</div>
+                @if (Grind.CanJudge && Grind.Luck is { DryStreak: { } streak, DryChance: { } dry })
+                {
+                    <div class="hero-value">@streak.ToString("N0") <span>dry</span></div>
+                    <p>@(streak == 0 ? "Fresh off a unique. Enjoy it." : $"{Fmt.Percent(dry)} of players go this long. {LuckText.DryQuip(dry)}")</p>
+                }
+                else
+                {
+                    <div class="hero-value">@Grind.Kc.ToString("N0") <span>KC</span></div>
+                    <p>@(Grind.CanJudge ? "Add the KC of your latest unique" : Grind.Progress.HistoryComplete ? "Add your raids per team size" : "Add your past drops") to see how dry you are.</p>
+                }
+            </div>
+            <div class="actions">
+                @if (!Grind.Content.IsRaid)
+                {
+                    <button class="button primary" @onclick="() => SaveAsync(() => Tracking.AddKillAsync(Grind.Content.Slug))">+1 KC</button>
+                }
+                <a class="button @(Grind.Content.IsRaid ? "primary" : "")" href="@ContentCard.Href(Grind.Content)">@(Grind.Content.IsRaid ? "Log a purple" : "Log a drop")</a>
+            </div>
+        </div>
+        <div class="progress-label"><span>@Grind.Kc.ToString("N0") KC</span><span>@Milestone.ToString("N0")</span></div>
+        <div class="progress" role="progressbar" aria-label="Next KC milestone" aria-valuemin="0" aria-valuemax="@Milestone" aria-valuenow="@Grind.Kc">
+            <div style="width: @((100.0 * Grind.Kc / Milestone).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+        </div>
+    </section>
+
+    @if (LuckText.FunFact(Data, Tracking.Today) is { } fact)
+    {
+        <p class="fact"><strong>Did you know?</strong> @fact</p>
+    }
+
+    <div class="tiles">
+        @if (Data.AccountLuck() is { } luck)
+        {
+            <StatTile Label="Account luck" Value="@LuckText.Verdict(luck.Percentile)" Note="@LuckText.LuckierThan(luck.Percentile)" />
+        }
+        @if (Data.Hiscores is { } hiscores)
+        {
+            var skills = SkillOrder.Only(hiscores.Skills).ToList();
+            var total = hiscores.Skills.FirstOrDefault(s => s.Name == SkillOrder.Total);
+            var next = skills.Where(s => s.Level < Experience.MaxLevel).MinBy(s => Experience.LeftToMax(s.Xp));
+            <StatTile Label="Total level" Value="@(total?.Level.ToString("N0") ?? "?")" Note="@($"{skills.Count(s => s.Level >= Experience.MaxLevel)} of {skills.Count} skills at 99")" />
+            <StatTile Label="XP to max" Value="@($"{skills.Sum(s => Experience.LeftToMax(s.Xp)) / 1e6:0.0}M")" Note="@(next is null ? "Maxed!" : $"closest: {next.Name}, {Experience.LeftToMax(next.Xp) / 1e6:0.0}M")" />
+        }
+        <StatTile Label="Drops worth" Value="@Fmt.Gp(Data.Contents.Sum(c => DropValue.Total(c, Data.Prices)))" Note="tradeable uniques you logged" />
+        <StatTile Label="Mega rares" Value="@($"{Data.MegaRares.Sum(m => m.Owned)} owned")" Note="@($"{Data.MegaRares.Sum(m => m.Received)} received as a drop")" />
+    </div>
+
+    <h2>Everything you track</h2>
+    <div class="grid">
+        @foreach (var view in Data.Contents.OrderByDescending(c => c.Kc))
+        {
+            <ContentCard View="view" />
+        }
+    </div>
+}
+
+@code {
+    private ContentView Grind => Data!.Find(Data.Settings.CurrentGrind) ?? Data.Contents[0];
+
+    private static readonly Choice<string>[] Grinds =
+        [.. Catalogue.All.Select(c => new Choice<string>(c.Slug, c.Name, c.Slug))];
+
+    private int Milestone =>
+        Grind.Content.KcMilestones?.FirstOrDefault(m => m > Grind.Kc) is int next and > 0 ? next : NextRound(Grind.Kc);
+
+    /// <summary>The next multiple of 50, 100, 500 or 1,000, depending on how far along you are.</summary>
+    private static int NextRound(int kc)
+    {
+        var step = kc switch { < 200 => 50, < 1000 => 100, < 5000 => 500, _ => 1000 };
+        return (kc / step + 1) * step;
+    }
+}

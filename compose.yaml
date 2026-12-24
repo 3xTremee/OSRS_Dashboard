@@ -1,0 +1,15 @@
+# Optional database for development, on port 5433 so it does not clash with an installed PostgreSQL. On Windows you can use an installed PostgreSQL instead: see README.md.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: osrs
+      POSTGRES_DB: osrs_companion
+      POSTGRES_PASSWORD: ${OSRS_DB_PASSWORD:?Set OSRS_DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - db:/var/lib/postgresql/data
+
+volumes:
+  db:

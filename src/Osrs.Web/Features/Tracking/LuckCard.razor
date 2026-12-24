@@ -1,0 +1,50 @@
+@* Verdict, dry streak and curve for one boss or raid. *@
+<section class="card">
+    <h2>@(View.Content.IsRaid ? "Purples in your name" : "Your luck")</h2>
+    @if (View.Kc == 0)
+    {
+        <p class="muted">No KC yet. The first kill is always the luckiest.</p>
+    }
+    else if (View.Content.IsRaid && View.UsualTeamSize is null)
+    {
+        <p class="muted">Add your raids per team size first. Your odds depend on the team size.</p>
+    }
+    else if (!View.Progress.HistoryComplete)
+    {
+        <p class="muted">Log your past uniques, then confirm it under History. Until then this would just say you're incredibly dry.</p>
+    }
+    else
+    {
+        <div class="verdict">
+            <strong>@LuckText.Verdict(View.Luck.Percentile)</strong>
+            <span class="muted">@LuckText.LuckierThan(View.Luck.Percentile)</span>
+        </div>
+        <LuckMeter Percentile="View.Luck.Percentile" ShowScale />
+        <p>
+            @View.Luck.Actual unique @(View.Luck.Actual == 1 ? "roll" : "rolls") from @View.Kc.ToString("N0") @Unit,
+            where @View.Luck.Expected.ToString("0.0") is average.
+            @if (View.PastRaids.Count > 0)
+            {
+                <span class="muted">Estimated, because raids are entered as totals.</span>
+            }
+        </p>
+        @if (View.Luck is { DryStreak: { } streak, DryChance: { } dry } && View.Luck.CurrentChance > 0)
+        {
+            <p>@if (streak == 0) { <text>Fresh off a unique. The next dry streak starts now.</text> } else { <text>@streak.ToString("N0") @(streak == 1 ? Unit.TrimEnd('s') : Unit) @(View.Luck.Actual == 0 ? "without a unique" : "since your last unique"): <strong>@Fmt.Percent(dry)</strong> of players go this long. @LuckText.DryQuip(dry)</text> }</p>
+            <DryCurve Chance="View.Luck.CurrentChance" Streak="streak" Unit="@Unit" />
+        }
+        else
+        {
+            <p class="muted">Add the KC of your latest unique to see your dry streak@(View.Content.IsRaid ? ": press Edit in the purple log" : ""). Uniques without a KC need a date, or have to be logged oldest first.</p>
+        }
+    }
+    @if (View.Content.RateNote is { } note)
+    {
+        <p class="footnote">@note <a href="@View.Content.WikiUrl" target="_blank" rel="noopener">Rates from the Wiki</a></p>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ContentView View { get; set; } = null!;
+    private string Unit => View.Content.IsRaid ? "raids" : "kills";
+}
