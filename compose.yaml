@@ -1,4 +1,4 @@
-# Optional database for development, on port 5433 so it does not clash with an installed PostgreSQL. On Windows you can use an installed PostgreSQL instead: see README.md.
+# Optional database for development, on port 5433 so it does not clash with an installed PostgreSQL. On Windows you can use an installed PostgreSQL instead: see docs/setup.md.
 services:
   db:
     image: postgres:17
