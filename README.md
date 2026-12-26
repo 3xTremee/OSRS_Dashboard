@@ -1,74 +1,42 @@
 # OSRS Companion
 
-A local website about your own Old School RuneScape account: boss KC, uniques, prices and how lucky you really are.
-It only reads public data. It never touches the game client and needs no RuneScape login.
+**How lucky are you really?** OSRS Companion is a website for your own Old School RuneScape account. It fetches your boss
+kills, levels and item prices, you log your rare drops, and it works out how lucky you've been compared with the odds.
 
-## Set up on Windows
+![The Luck page: account luck, luck per boss, best and most overdue drops](docs/images/luck.png)
 
-If you copy the project folder from another computer, leave out `.env`, `src/Osrs.Web/appsettings.Local.json` and all `bin`
-and `obj` folders. The first two hold that computer's database password and port. Step 3 creates a new one for this PC.
+## What it does
 
-1. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and PostgreSQL.
-2. Create a database. In pgAdmin or `psql`, as the `postgres` user, run these **one at a time**. Together they fail:
+- **Measures luck properly.** It works out the odds from all your kills, including drop rates that changed over time and
+  raids with different team sizes.
+- **Shows how dry you are.** A chart shows how many players would still be without a drop after as many kills as you.
+- **Values your drops** with current item prices, or what you actually sold them for.
+- **Tracks your goals:** the rarest raid weapons, and the XP and hours left to level 99.
 
-   ```sql
-   CREATE ROLE osrs LOGIN PASSWORD 'choose-a-password';
-   CREATE DATABASE osrs_companion OWNER osrs;
-   ```
+| Home | One boss |
+|---|---|
+| ![Home page with the current grind and an overview of every boss](docs/images/home.png) | ![Boss page with luck, dry streak chart and drop log](docs/images/boss.png) |
 
-3. Create `src/Osrs.Web/appsettings.Local.json`. Git ignores this file, so the password stays on your PC.
+![The mega rares page, with one of four weapons collected](docs/images/mega-rares.png)
 
-   ```json
-   {
-     "ConnectionStrings": {
-       "Companion": "Host=localhost;Port=5432;Database=osrs_companion;Username=osrs;Password=choose-a-password"
-     }
-   }
-   ```
+Built with C#, .NET 10, Blazor and PostgreSQL. It runs on your own PC and only reads public data. It never touches the
+game client and needs no RuneScape login.
 
-4. Start the site and open <http://localhost:5121>. The tables are created on the first start.
+## How I used AI
 
-   ```
-   dotnet run --project src/Osrs.Web
-   ```
+I built this with [Claude Code](https://claude.com/claude-code), using a fixed loop for changes:
 
-5. Enter your player name. Then, for each boss, log your past uniques and tick **I've logged all my past uniques**.
-   On the Fractured Archive page, also enter your raids per team size and how many purples you've seen in total.
+1. The AI explores the options and writes a plan.
+2. I approve the plan before any code is written.
+3. The AI builds and tests it, then reviews its own work.
+4. For big changes, such as version 1, a separate AI reviewer that hasn't seen the conversation checks the result.
+5. The change is logged with its decisions, checks and open points, so the next session can look them up.
 
-The site can only be opened from the PC it runs on, and it refuses connections from other websites.
+The logs are in [docs/session-logs](docs/session-logs).
 
-## Back up your data
+## Run it yourself
 
-Your drops and raids exist only in the database, so back it up now and then, and always before updating the app. In
-PowerShell, with your PostgreSQL version instead of `17`:
-
-```powershell
-& "C:\Program Files\PostgreSQL\17\bin\pg_dump.exe" -h localhost -U osrs -F c -f "$HOME\osrs-backup.dump" osrs_companion
-```
-
-It asks for the password of the `osrs` role. Copy the file to another drive or the cloud as well. It holds your player name
-and everything you logged, but no password.
-
-To restore it, stop the app. As the `postgres` user, set the current database aside and create an empty one. Run these one
-at a time too, and use another name if `osrs_companion_old` already exists:
-
-```sql
-ALTER DATABASE osrs_companion RENAME TO osrs_companion_old;
-CREATE DATABASE osrs_companion OWNER osrs;
-```
-
-Then fill it from the backup and start the app:
-
-```powershell
-& "C:\Program Files\PostgreSQL\17\bin\pg_restore.exe" -h localhost -U osrs --single-transaction -d osrs_companion "$HOME\osrs-backup.dump"
-```
-
-Delete `osrs_companion_old` yourself once everything looks right.
-
-## Database with Docker instead
-
-Create `.env` with `OSRS_DB_PASSWORD=choose-a-password`, run `docker compose up -d`, and use `Port=5433` in
-`appsettings.Local.json`.
+See [Setup and backup](docs/setup.md).
 
 ## External services
 

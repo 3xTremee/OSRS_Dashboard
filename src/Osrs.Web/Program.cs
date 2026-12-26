@@ -16,7 +16,7 @@ builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true);
 var connection = builder.Configuration.GetConnectionString("Companion");
 if (string.IsNullOrWhiteSpace(connection))
 {
-    Console.Error.WriteLine("No database is configured. Create src/Osrs.Web/appsettings.Local.json as described in README.md.");
+    Console.Error.WriteLine("No database is configured. Create src/Osrs.Web/appsettings.Local.json as described in docs/setup.md.");
     return 1;
 }
 
@@ -54,7 +54,7 @@ catch (NpgsqlException e)
 {
     app.Logger.LogCritical(e, "The database couldn't be opened or updated");
     Console.Error.WriteLine($"Couldn't open the PostgreSQL database: {e.Message}");
-    Console.Error.WriteLine("Check that PostgreSQL is running and that appsettings.Local.json is correct. See README.md.");
+    Console.Error.WriteLine("Check that PostgreSQL is running and that appsettings.Local.json is correct. See docs/setup.md.");
     return 1;
 }
 
